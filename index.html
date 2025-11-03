@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Jogo de Ecologia</title>
+  <style>
+    body {
+      font-family: 'Poppins', sans-serif;
+      background: linear-gradient(135deg, #a8e063, #56ab2f);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      height: 100vh;
+      margin: 0;
+      background: linear-gradient(120deg, #56ab2f, #a8e063, #f1f2b5);
+      background-size: 300% 300%;
+      animation: gradientMove 8s ease infinite;
+    }
+
+    @keyframes gradientMove {
+      0% {background-position: 0% 50%;}
+      50% {background-position: 100% 50%;}
+      100% {background-position: 0% 50%;}
+    }
+
+    h1 {
+      color: #fff;
+      font-size: 2em;
+      text-shadow: 2px 2px 5px rgba(0,0,0,0.3);
+    }
+
+    #cadastro, #tabuleiro, #pergunta-container, #vencedor-container {
+      background: #ffffffd8;
+      padding: 25px;
+      border-radius: 20px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+      text-align: center;
+      display: none;
+      width: 90%;
+      max-width: 600px;
+    }
+
+    #cadastro.active, #tabuleiro.active, #pergunta-container.active, #vencedor-container.active {
+      display: block;
+    }
+
+    .tabuleiro {
+      display: grid;
+      grid-template-columns: repeat(10, 1fr);
+      grid-gap: 4px;
+      margin: 20px auto;
+    }
+
+    .casa {
+      width: 35px;
+      height: 35px;
+      background: #e3f9e5;
+      border-radius: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      transition: transform 0.2s ease;
+    }
+
+    .casa:hover {
+      transform: scale(1.1);
+      background: #c2f0c2;
+    }
+
+    .jogador {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      position: absolute;
+    }
+
+    .j1 { background: red; top: 3px; left: 3px; }
+    .j2 { background: blue; top: 3px; right: 3px; }
+    .j3 { background: yellow; bottom: 3px; left: 3px; }
+    .j4 { background: green; bottom: 3px; right: 3px; }
+
+    button {
+      background: #56ab2f;
+      color: white;
+      border: none;
+      padding: 10px 25px;
+      margin: 5px;
+      border-radius: 12px;
+      cursor: pointer;
+      font-size: 1em;
+      transition: 0.3s;
+    }
+
+    button:hover {
+      background: #3a7d24;
+      transform: scale(1.05);
+    }
+
+    #resultado {
+      margin-top: 10px;
+      font-weight: bold;
+      font-size: 1.1em;
+      color: #2e7d32;
+    }
+
+    #vencedor-container h2 {
+      color: #388e3c;
+      font-size: 1.5em;
+    }
+
+    .opcao-btn {
+      display: block;
+      margin: 8px auto;
+      background: #81c784;
+      border-radius: 8px;
+      width: 80%;
+    }
+
+    .opcao-btn:hover {
+      background: #66bb6a;
+    }
+  </style>
+</head>
+<body>
+  <h1>Jogo de Ecologia</h1>
+
+  <div id="cadastro" class="active">
+    <h2>Cadastro dos Jogadores</h2>
+    <div id="inputs-jogadores"></div>
+    <button onclick="adicionarJogador()">+ Jogador</button>
+    <button onclick="iniciarJogo()">Iniciar Jogo</button>
+  </div>
+
+  <div id="tabuleiro">
+    <h2>Tabuleiro</h2>
+    <div class="tabuleiro" id="casas"></div>
+    <p id="vez-jogador"></p>
+    <button onclick="fazerPergunta()">Responder Pergunta</button>
+    <button onclick="reiniciarJogo()">Reiniciar Jogo</button>
+  </div>
+
+  <div id="pergunta-container">
+    <h3 id="pergunta"></h3>
+    <div id="opcoes"></div>
+    <div id="resultado"></div>
+    <button onclick="proximaPergunta()" id="prox-btn" style="display:none;">Continuar</button>
+  </div>
+
+  <div id="vencedor-container">
+    <h2 id="vencedor"></h2>
+    <button onclick="novoJogo()">Novo Jogo</button>
+  </div>
+
+  <script>
+    const totalCasas = 30;
+    let jogadores = [];
+    let posicoes = [];
+    let jogadorAtual = 0;
+    let perguntaAtual;
+
+    const perguntas = [
+      {tema:'Ecologia', q:'O que é ecologia?', op:['Estudo das relações entre seres vivos e ambiente','Estudo de células','Ciência dos astros','Estudo da genética'], c:0, exp:'Ecologia estuda as interações entre seres vivos e o meio.'},
+      {tema:'Fatores Bióticos e Abióticos', q:'Qual é um fator abiótico?', op:['Água','Plantas','Animais','Bactérias'], c:0, exp:'Fatores abióticos são componentes não vivos, como água e solo.'},
+      {tema:'Habitat e Nicho Ecológico', q:'O que é nicho ecológico?', op:['Função que a espécie exerce no ecossistema','Local onde vive','Tamanho da população','Tipo de solo'], c:0, exp:'Nicho ecológico é o papel que o organismo exerce no ambiente.'},
+      {tema:'População e Comunidade', q:'O que é uma comunidade?', op:['Conjunto de populações diferentes','Uma única população','Um grupo de ecossistemas','Espécies iguais'], c:0, exp:'Comunidade é formada por várias populações interagindo.'},
+      {tema:'Ecossistema', q:'O que compõe um ecossistema?', op:['Fatores bióticos e abióticos','Somente fatores bióticos','Somente animais','Apenas plantas'], c:0, exp:'Ecossistema envolve fatores vivos e não vivos interagindo.'},
+      {tema:'Bioma', q:'O que é um bioma?', op:['Grande conjunto de ecossistemas semelhantes','Um tipo de planta','Uma cadeia alimentar','Um lago'], c:0, exp:'Biomas são grandes regiões com clima e vegetação semelhantes.'},
+      {tema:'Biosfera', q:'O que é a biosfera?', op:['Conjunto de todos os ecossistemas da Terra','Atmosfera terrestre','Oceano','Parte do solo'], c:0, exp:'Biosfera é a soma de todos os ecossistemas do planeta.'},
+      {tema:'Fluxos de Energia', q:'Quem é o principal produtor de energia nos ecossistemas?', op:['Plantas','Animais','Fungos','Bactérias decompositoras'], c:0, exp:'Plantas produzem energia através da fotossíntese.'}
+    ];
+
+    function adicionarJogador(){
+      const container=document.getElementById('inputs-jogadores');
+      if(container.children.length<8){
+        const input=document.createElement('input');
+        input.placeholder=`Nome do jogador ${container.children.length/2+1}`;
+        container.appendChild(input);
+        container.appendChild(document.createElement('br'));
+      }
+    }
+
+    function iniciarJogo(){
+      const nomes=Array.from(document.querySelectorAll('#inputs-jogadores input')).map(i=>i.value.trim()).filter(n=>n);
+      if(nomes.length===0) return alert('Adicione pelo menos um jogador.');
+      jogadores=nomes;
+      posicoes=Array(jogadores.length).fill(0);
+      document.getElementById('cadastro').classList.remove('active');
+      document.getElementById('tabuleiro').classList.add('active');
+      criarTabuleiro(); atualizarTabuleiro(); mostrarVez();
+    }
+
+    function criarTabuleiro(){
+      const tabuleiro=document.getElementById('casas');
+      tabuleiro.innerHTML='';
+      for(let i=0;i<totalCasas;i++){
+        const casa=document.createElement('div');
+        casa.classList.add('casa');
+        tabuleiro.appendChild(casa);
+      }
+    }
+
+    function atualizarTabuleiro(){
+      const casas=document.querySelectorAll('.casa');
+      casas.forEach(c=>c.innerHTML='');
+      jogadores.forEach((_,i)=>{
+        const marcador=document.createElement('div');
+        marcador.classList.add('jogador',`j${i+1}`);
+        casas[posicoes[i]].appendChild(marcador);
+      });
+    }
+
+    function mostrarVez(){
+      document.getElementById('vez-jogador').innerText=`Vez de ${jogadores[jogadorAtual]}`;
+    }
+
+    function fazerPergunta(){
+      perguntaAtual=perguntas[Math.floor(Math.random()*perguntas.length)];
+      document.getElementById('tabuleiro').classList.remove('active');
+      document.getElementById('pergunta-container').classList.add('active');
+      document.getElementById('pergunta').innerText=perguntaAtual.q;
+      const opDiv=document.getElementById('opcoes');
+      opDiv.innerHTML='';
+      perguntaAtual.op.forEach((opc,i)=>{
+        const btn=document.createElement('button');
+        btn.textContent=opc;
+        btn.classList.add('opcao-btn');
+        btn.onclick=()=>verificarResposta(i);
+        opDiv.appendChild(btn);
+      });
+      document.getElementById('resultado').innerText='';
+      document.getElementById('prox-btn').style.display='none';
+    }
+
+    function verificarResposta(i){
+      const resDiv=document.getElementById('resultado');
+      if(i===perguntaAtual.c){
+        resDiv.style.color='#2e7d32';
+        resDiv.innerText='Correto! '+perguntaAtual.exp;
+        posicoes[jogadorAtual]=Math.min(posicoes[jogadorAtual]+1,totalCasas-1);
+      } else {
+        resDiv.style.color='#d32f2f';
+        resDiv.innerText='Errado! '+perguntaAtual.exp;
+        posicoes[jogadorAtual]=Math.max(posicoes[jogadorAtual]-1,0);
+      }
+      atualizarTabuleiro();
+      document.getElementById('prox-btn').style.display='block';
+    }
+
+    function proximaPergunta(){
+      if(posicoes[jogadorAtual]>=totalCasas-1){
+        document.getElementById('pergunta-container').classList.remove('active');
+        document.getElementById('vencedor-container').classList.add('active');
+        document.getElementById('vencedor').innerText=`${jogadores[jogadorAtual]} venceu o jogo! 🏆`;
+        return;
+      }
+      jogadorAtual=(jogadorAtual+1)%jogadores.length;
+      document.getElementById('pergunta-container').classList.remove('active');
+      document.getElementById('tabuleiro').classList.add('active');
+      mostrarVez();
+    }
+
+    function novoJogo(){location.reload();}
+
+    function reiniciarJogo(){
+      posicoes=Array(jogadores.length).fill(0);
+      jogadorAtual=0;
+      atualizarTabuleiro(); mostrarVez();
+    }
+  </script>
+</body>
+</html>
+
+
